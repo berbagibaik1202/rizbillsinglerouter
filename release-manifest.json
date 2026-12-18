@@ -1,0 +1,23 @@
+{
+  "appVersion": "build-b8e0e59e3c61",
+  "gitCommit": "b8e0e59e3c61",
+  "gitBranch": "main",
+  "builtAt": "2026-12-18T13:41:45.826Z",
+  "sourceDir": "E:\\APLIKASI\\rizkitechbill\\isp-billing-management-system\\dist",
+  "releaseDir": "E:\\APLIKASI\\rizkitechbill\\isp-billing-management-system\\release",
+  "copiedRootFiles": [
+    "package.json",
+    "package-lock.json",
+    "server.js",
+    "pwa-192.png",
+    "pwa-512.png",
+    "install-vps.sh",
+    "docker-entrypoint.js",
+    "docker-compose.vps.yml",
+    "Dockerfile.updater",
+    "docker.env.example",
+    "scripts/docker-healthwatch.sh"
+  ],
+  "dockerfile": "Dockerfile",
+  "note": "Release folder contains flattened dist output plus deployment files outside dist."
+}
