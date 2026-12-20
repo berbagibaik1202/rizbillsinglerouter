@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import Card from '../../components/common/Card';
 import DeleteConfirmationModal from '../../components/common/DeleteConfirmationModal';
-import { Package, PppoeProfile, Customer, formatRupiah } from '../../types';
+import Tag from '../../components/common/Tag';
+import { Package, PppoeProfile, Customer, CustomerStatus, formatRupiah } from '../../types';
 import { fetchWithAuth } from '~/components/api';
 
 const API_URL = '/api';
@@ -98,6 +99,175 @@ const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onClose, on
     );
 };
 
+// --- Package Customers Modal ---
+interface PackageCustomersModalProps {
+    pkg: Package | null;
+    customers: Customer[];
+    onClose: () => void;
+    onOpenInCustomersPage: (packageId: number) => void;
+}
+
+const PackageCustomersModal: React.FC<PackageCustomersModalProps> = ({
+    pkg,
+    customers,
+    onClose,
+    onOpenInCustomersPage,
+}) => {
+    const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState<'all' | CustomerStatus>('all');
+
+    useEffect(() => {
+        setSearch('');
+        setStatusFilter('all');
+    }, [pkg?.id]);
+
+    const filtered = useMemo(() => {
+        let list = customers;
+        if (statusFilter !== 'all') {
+            list = list.filter((c) => c.status === statusFilter);
+        }
+        const q = search.trim().toLowerCase();
+        if (!q) return list;
+        return list.filter((c) =>
+            (c.name || '').toLowerCase().includes(q) ||
+            (c.id || '').toLowerCase().includes(q) ||
+            (c.pppoeUsername || '').toLowerCase().includes(q) ||
+            (c.phone || '').toLowerCase().includes(q) ||
+            (c.address || '').toLowerCase().includes(q)
+        );
+    }, [customers, search, statusFilter]);
+
+    if (!pkg) return null;
+
+    const activeCount = customers.filter((c) => c.status === CustomerStatus.Active).length;
+    const suspendedCount = customers.filter((c) => c.status === CustomerStatus.Suspended).length;
+
+    return (
+        <div className="fixed z-30 inset-0 overflow-y-auto">
+            <div className="flex items-center justify-center min-h-screen p-4">
+                <div className="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-black/80" onClick={onClose}></div>
+                <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 z-40 w-full max-w-4xl max-h-[85vh] flex flex-col">
+                    <div className="flex items-start justify-between gap-4 border-b dark:border-gray-700 pb-3">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                                Pelanggan Paket: {pkg.name}
+                            </h3>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                {pkg.speed} Mbps • {formatRupiah(pkg.price)} • Total {customers.length} pelanggan ({activeCount} aktif, {suspendedCount} isolir/suspended)
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-2xl leading-none px-1"
+                            aria-label="Tutup"
+                        >
+                            &times;
+                        </button>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2 my-3">
+                        <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Cari nama, ID, PPPoE username, no. HP, atau alamat..."
+                            className="flex-1 px-3 py-2 text-sm border dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 dark:text-white"
+                        />
+                        <select
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value as 'all' | CustomerStatus)}
+                            className="px-3 py-2 text-sm border dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 dark:text-white"
+                        >
+                            <option value="all">Semua Status ({customers.length})</option>
+                            <option value={CustomerStatus.Active}>Active ({activeCount})</option>
+                            <option value={CustomerStatus.Suspended}>Suspended ({suspendedCount})</option>
+                            <option value={CustomerStatus.Inactive}>Inactive</option>
+                            <option value={CustomerStatus.Unregister}>Unregister</option>
+                        </select>
+                    </div>
+
+                    <div className="overflow-y-auto flex-1 border dark:border-gray-700 rounded-md">
+                        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                            <thead className="bg-gray-50 dark:bg-gray-700/50 sticky top-0">
+                                <tr>
+                                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Customer</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">PPPoE User</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">No. HP</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Alamat</th>
+                                </tr>
+                            </thead>
+                            <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                                {filtered.length > 0 ? (
+                                    filtered.map((customer) => (
+                                        <tr key={customer.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                                            <td className="px-4 py-2.5 whitespace-nowrap">
+                                                <div className="font-semibold text-gray-900 dark:text-gray-100">{customer.name}</div>
+                                                <div className="text-xs text-gray-500 dark:text-gray-400 font-mono">{customer.id}</div>
+                                            </td>
+                                            <td className="px-4 py-2.5 whitespace-nowrap">
+                                                <Tag
+                                                    color={
+                                                        customer.status === CustomerStatus.Active
+                                                            ? 'green'
+                                                            : customer.status === CustomerStatus.Suspended
+                                                                ? 'yellow'
+                                                                : 'red'
+                                                    }
+                                                >
+                                                    {customer.status}
+                                                </Tag>
+                                            </td>
+                                            <td className="px-4 py-2.5 whitespace-nowrap font-mono text-xs text-gray-700 dark:text-gray-300">
+                                                {customer.pppoeUsername || '-'}
+                                            </td>
+                                            <td className="px-4 py-2.5 whitespace-nowrap text-gray-600 dark:text-gray-300">
+                                                {customer.phone || '-'}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-gray-600 dark:text-gray-300 max-w-xs truncate" title={customer.address || ''}>
+                                                {customer.address || '-'}
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan={5} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+                                            Tidak ada pelanggan yang cocok dengan filter.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap justify-between items-center gap-2 pt-3 border-t dark:border-gray-700">
+                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                            Menampilkan {filtered.length} dari {customers.length} pelanggan
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => onOpenInCustomersPage(pkg.id)}
+                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-semibold transition-colors"
+                            >
+                                Buka di Halaman Customers (Terfilter)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="px-4 py-2 bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 rounded-md text-sm font-medium"
+                            >
+                                Tutup
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 // --- Main Component ---
 const Packages: React.FC = () => {
     const [packages, setPackages] = useState<Package[]>([]);
@@ -108,6 +278,7 @@ const Packages: React.FC = () => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [editingPackage, setEditingPackage] = useState<Package | null>(null);
     const [deletingPackage, setDeletingPackage] = useState<Package | null>(null);
+    const [viewingPackageCustomers, setViewingPackageCustomers] = useState<Package | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const fetchPackages = useCallback(async () => {
@@ -134,12 +305,17 @@ const Packages: React.FC = () => {
         fetchInitialData();
     }, [fetchPackages]);
     
-    const customerCounts = useMemo(() => {
+    const customersByPackage = useMemo(() => {
         return packages.reduce((acc, pkg) => {
-            acc[pkg.id] = customers.filter(c => c.packageId === pkg.id).length;
+            acc[pkg.id] = customers.filter(c => c.packageId === pkg.id);
             return acc;
-        }, {} as Record<number, number>);
+        }, {} as Record<number, Customer[]>);
     }, [packages, customers]);
+
+    const handleOpenInCustomersPage = (packageId: number) => {
+        setViewingPackageCustomers(null);
+        window.location.hash = `admin/customers?packageId=${packageId}`;
+    };
 
     const handleSavePackage = async (pkgData: Omit<Package, 'id'> & { id?: number }) => {
         setIsSaving(true);
@@ -184,6 +360,12 @@ const Packages: React.FC = () => {
 
     return (
         <div className="space-y-6">
+            <PackageCustomersModal
+                pkg={viewingPackageCustomers}
+                customers={viewingPackageCustomers ? (customersByPackage[viewingPackageCustomers.id] || []) : []}
+                onClose={() => setViewingPackageCustomers(null)}
+                onOpenInCustomersPage={handleOpenInCustomersPage}
+            />
             <PackageFormModal
                 isOpen={editingPackage !== null}
                 onClose={() => setEditingPackage(null)}
@@ -250,7 +432,17 @@ const Packages: React.FC = () => {
                                             )}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{pkg.pppoeProfile || <span className="text-gray-400">-</span>}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{customerCounts[pkg.id] || 0}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                                            <button
+                                                type="button"
+                                                onClick={() => setViewingPackageCustomers(pkg)}
+                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/70 transition-colors cursor-pointer"
+                                                title={`Lihat ${(customersByPackage[pkg.id] || []).length} pelanggan yang menggunakan paket ${pkg.name}`}
+                                            >
+                                                <span>{(customersByPackage[pkg.id] || []).length}</span>
+                                                <span className="text-[11px] underline">Lihat</span>
+                                            </button>
+                                        </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
                                             <button onClick={() => setEditingPackage(pkg)} className="text-blue-600 dark:text-blue-400 hover:underline">Edit</button>
                                             <button onClick={() => setDeletingPackage(pkg)} className="text-red-600 dark:text-red-400 hover:underline">Delete</button>

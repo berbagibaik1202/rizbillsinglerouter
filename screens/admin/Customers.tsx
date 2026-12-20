@@ -745,6 +745,7 @@ const Customers: React.FC<CustomersProps> = ({ userRole = 'admin', customersApiB
     const [bulkActionInProgress, setBulkActionInProgress] = useState<string | null>(null);
     const [isBulkMessageModalOpen, setIsBulkMessageModalOpen] = useState(false);
     const [statusFilter, setStatusFilter] = useState<'all' | CustomerStatus>('all');
+    const [packageFilter, setPackageFilter] = useState<'all' | number>('all');
     const [editingState, setEditingState] = useState<{ customerId: string | null, value: string }>({ customerId: null, value: '' });
     const [deviceModalCustomer, setDeviceModalCustomer] = useState<Customer | null>(null);
     const [viewingOdpDetail, setViewingOdpDetail] = useState<Odp | null>(null);
@@ -780,9 +781,21 @@ const Customers: React.FC<CustomersProps> = ({ userRole = 'admin', customersApiB
             if (hash.includes('?')) {
                 const params = new URLSearchParams(hash.split('?')[1]);
                 const status = params.get('status') as CustomerStatus;
+                const pkgIdRaw = params.get('packageId');
+                let matched = false;
 
                 if (status && Object.values(CustomerStatus).includes(status)) {
                     setStatusFilter(status);
+                    matched = true;
+                }
+                if (pkgIdRaw) {
+                    const parsedPkgId = Number(pkgIdRaw);
+                    if (Number.isFinite(parsedPkgId) && parsedPkgId > 0) {
+                        setPackageFilter(parsedPkgId);
+                        matched = true;
+                    }
+                }
+                if (matched) {
                     window.history.replaceState(null, '', '#admin/customers');
                 }
             }
@@ -882,6 +895,10 @@ const Customers: React.FC<CustomersProps> = ({ userRole = 'admin', customersApiB
             tempCustomers = tempCustomers.filter(c => c.status === statusFilter);
         }
 
+        if (packageFilter !== 'all') {
+            tempCustomers = tempCustomers.filter(c => c.packageId === packageFilter);
+        }
+
         const lowercasedQuery = searchQuery.toLowerCase();
         if (!lowercasedQuery) return tempCustomers;
 
@@ -893,11 +910,11 @@ const Customers: React.FC<CustomersProps> = ({ userRole = 'admin', customersApiB
             (c.pppoeUsername || '').toLowerCase().includes(lowercasedQuery) ||
             (c.acsSerialNumber || '').toLowerCase().includes(lowercasedQuery)
         );
-    }, [customers, searchQuery, statusFilter]);
+    }, [customers, searchQuery, statusFilter, packageFilter]);
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchQuery, statusFilter]);
+    }, [searchQuery, statusFilter, packageFilter]);
 
     const totalPages = Math.ceil(filteredCustomers.length / ITEMS_PER_PAGE);
     const paginatedCustomers = useMemo(() => {
@@ -1343,13 +1360,28 @@ const Customers: React.FC<CustomersProps> = ({ userRole = 'admin', customersApiB
                             <FilterButton status={CustomerStatus.Inactive} label="Inactive" count={customerCountsByStatus.Inactive} />
                             <FilterButton status={CustomerStatus.Suspended} label="Suspended" count={customerCountsByStatus.Suspended} />
                         </div>
-                        <input
-                            type="text"
-                            placeholder="Search by name, ID, address, phone, PPPoE username, or ACS SN..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="pl-4 pr-4 py-2 border dark:border-gray-600 rounded-md w-full sm:w-96 bg-white dark:bg-gray-800 dark:text-white"
-                        />
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                            <select
+                                value={packageFilter === 'all' ? 'all' : String(packageFilter)}
+                                onChange={(e) => setPackageFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                                className="px-3 py-2 border dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-800 dark:text-white"
+                                aria-label="Filter by package"
+                            >
+                                <option value="all">Semua Paket ({customers.length})</option>
+                                {packages.map(pkg => (
+                                    <option key={pkg.id} value={String(pkg.id)}>
+                                        {pkg.name} ({customers.filter(c => c.packageId === pkg.id).length})
+                                    </option>
+                                ))}
+                            </select>
+                            <input
+                                type="text"
+                                placeholder="Search by name, ID, address, phone, PPPoE username, or ACS SN..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="pl-4 pr-4 py-2 border dark:border-gray-600 rounded-md w-full sm:w-80 bg-white dark:bg-gray-800 dark:text-white"
+                            />
+                        </div>
                     </div>
                      {selectedCustomers.length > 0 && userRole === 'admin' && (
                         <div className="flex items-center justify-start gap-4 bg-gray-100 dark:bg-gray-700 p-3 rounded-md">
